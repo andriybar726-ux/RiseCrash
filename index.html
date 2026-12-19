@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RiseCrash</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;
+background:#0b0b15;
+color:white;
+font-family:Arial,sans-serif;
+padding:16px
+}
+main{max-width:500px;margin:auto}
+header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:20px
+}
+.logo{
+font-size:25px;
+font-weight:900;
+color:#b694ff
+}
+.card{
+background:#181827;
+border:1px solid #2c2c40;
+padding:16px;
+border-radius:20px;
+margin-bottom:15px
+}
+.balance{
+font-size:32px;
+font-weight:bold;
+margin:10px 0
+}
+small{color:#aaaabd}
+.row{display:flex;gap:8px}
+button{
+background:#292940;
+border:0;
+color:white;
+padding:14px;
+border-radius:12px;
+font-weight:bold;
+cursor:pointer;
+flex:1
+}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.55}
+.purple{
+background:linear-gradient(120deg,#7435e8,#a855f7)
+}
+.green{background:#159957}
+.game{
+height:260px;
+position:relative;
+overflow:hidden;
+background:
+radial-gradient(circle,#302052,#111120);
+border-radius:18px;
+margin:15px 0
+}
+.grid{
+position:absolute;
+inset:0;
+background-image:
+linear-gradient(#ffffff08 1px,transparent 1px),
+linear-gradient(90deg,#ffffff08 1px,transparent 1px);
+background-size:30px 30px
+}
+#plane{
+position:absolute;
+font-size:42px;
+bottom:10%;
+left:5%;
+transition:all .1s linear
+}
+#mult{
+position:absolute;
+top:40%;
+width:100%;
+text-align:center;
+font-size:47px;
+font-weight:900;
+text-shadow:0 0 25px #ad72ff
+}
+#status{
+position:absolute;
+bottom:15px;
+width:100%;
+text-align:center;
+color:#c4b5fd
+}
+input{
+background:#10101e;
+border:1px solid #34344b;
+color:white;
+padding:15px;
+border-radius:12px;
+width:100%;
+font-size:18px;
+margin:10px 0
+}
+#action{
+width:100%;
+padding:18px;
+font-size:18px;
+margin-top:12px
+}
+#history{
+display:flex;
+gap:7px;
+overflow:hidden
+}
+#history span{
+background:#292940;
+padding:8px;
+border-radius:9px;
+font-size:13px
+}
+h3{margin:6px 0 15px}
+footer{text-align:center;color:#797990;font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="logo">⚡ RiseCrash</div>
+<div id="name">👤 Гравець</div>
+</header>
+
+<div class="card">
+<small>Ваш баланс • DEMO</small>
+<div class="balance"><span id="bal">1000.00</span> G</div>
+<div class="row">
+<button class="purple" onclick="requestDemo('Поповнення')">
+＋ Поповнити
+</button>
+<button onclick="requestDemo('Виведення')">
+↗ Вивести
+</button>
+</div>
+</div>
+
+<div class="card">
+<h3>✈️ CRASH</h3>
+<div id="history"></div>
+<div class="game">
+<div class="grid"></div>
+<div id="plane">✈️</div>
+<div id="mult">1.00x</div>
+<div id="status">Готовий до польоту</div>
+</div>
+
+<small>Сума ставки G</small>
+<input id="bet" type="number" value="100" min="1">
+
+<div class="row">
+<button onclick="setBet(10)">10</button>
+<button onclick="setBet(50)">50</button>
+<button onclick="setBet(100)">100</button>
+<button onclick="setBet(balance)">MAX</button>
+</div>
+
+<button class="purple" id="action" onclick="play()">
+ЗРОБИТИ СТАВКУ
+</button>
+</div>
+
+<div class="card">
+<h3>📜 Історія гри</h3>
+<div id="logs"><small>Ставок ще немає</small></div>
+</div>
+
+<footer>RiseCrash • Тестова версія 1.0</footer>
+</main>
+
+<script>
+const tg=window.Telegram?.WebApp;
+tg?.ready();
+tg?.expand();
+
+const el=id=>document.getElementById(id);
+
+if(tg?.initDataUnsafe?.user){
+el("name").textContent="👤 "+tg.initDataUnsafe.user.first_name;
+}
+
+let balance=1000;
+let running=false;
+let multiplier=1;
+let stake=0;
+let timer;
+let crash;
+let records=[];
+
+function update(){
+el("bal").textContent=balance.toFixed(2);
+}
+
+function setBet(n){
+if(!running) el("bet").value=n.toFixed(2);
+}
+
+function requestDemo(type){
+alert(type+" — тестовий режим. Сервер заявок ще не підключений.");
+}
+
+function log(text){
+records.unshift(text);
+el("logs").innerHTML="";
+records.slice(0,8).forEach(item=>{
+let p=document.createElement("p");
+p.textContent=item;
+el("logs").appendChild(p);
+});
+}
+
+function play(){
+if(running){
+let win=Number((stake*multiplier).toFixed(2));
+balance+=win;
+log("🟢 "+multiplier.toFixed(2)+"x | +"+win.toFixed(2)+" G");
+finish("Забрано "+win.toFixed(2)+" G",true);
+return;
+}
+
+stake=Number(el("bet").value);
+if(!Number.isFinite(stake)||stake<1||stake>balance){
+alert("Перевір суму ставки");
+return;
+}
+
+stake=Number(stake.toFixed(2));
+balance-=stake;
+update();
+
+running=true;
+multiplier=1;
+crash=1+Math.random()*5;
+
+el("bet").disabled=true;
+el("mult").style.color="white";
+el("mult").textContent="1.00x";
+el("status").textContent="Літачок летить...";
+el("action").className="green";
+el("action").textContent="ЗАБРАТИ "+stake.toFixed(2)+" G";
+
+timer=setInterval(()=>{
+multiplier+=0.01;
+if(multiplier>=crash){
+el("mult").textContent=multiplier.toFixed(2)+"x";
+log("🔴 "+multiplier.toFixed(2)+"x | -"+stake.toFixed(2)+" G");
+finish("💥 Літачок впав!",false);
+return;
+}
+
+el("mult").textContent=multiplier.toFixed(2)+"x";
+el("plane").style.left=Math.min(80,5+(multiplier-1)*23)+"%";
+el("plane").style.bottom=Math.min(73,10+(multiplier-1)*20)+"%";
+el("action").textContent="ЗАБРАТИ "+(stake*multiplier).toFixed(2)+" G";
+},40);
+}
+
+function finish(message,success){
+clearInterval(timer);
+running=false;
+el("bet").disabled=false;
+el("mult").style.color=success?"#44ed94":"#ff5066";
+el("status").textContent=message;
+el("action").className="purple";
+el("action").textContent="ЗРОБИТИ СТАВКУ";
+
+let item=document.createElement("span");
+item.textContent=multiplier.toFixed(2)+"x";
+item.style.color=success?"#44ed94":"#ff6575";
+el("history").prepend(item);
+
+while(el("history").children.length>7){
+el("history").lastChild.remove();
+}
+
+el("plane").style.left="5%";
+el("plane").style.bottom="10%";
+update();
+
+tg?.HapticFeedback?.notificationOccurred(
+success?"success":"error"
+);
+}
+update();
+</script>
+</body>
+</html>
