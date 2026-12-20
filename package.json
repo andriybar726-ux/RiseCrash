@@ -1,0 +1,13 @@
+{
+  "name": "risecrash",
+  "version": "3.0.0",
+  "private": true,
+  "description": "RiseCrash Multiplayer Demo",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}
